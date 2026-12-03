@@ -6,6 +6,27 @@ import numpy as np
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+RAW_DIR = ROOT_DIR / 'data' / 'raw'
+INPUT_FILE = RAW_DIR / 'result.json'
+OUTPUT_FILE = ROOT_DIR / 'data' / 'processed_raw.csv'
+
+POSSIBLE_DUPLICATES = [
+    'message_id', 'timestamp', 'sender', 'sender_id', 'reply_to_id'
+]
+
+RENAME_COLUMNS = {
+    'id': 'message_id',
+    'date': 'timestamp',
+    'from': 'sender',
+    'from_id': 'sender_id',
+    'reply_to_message_id': 'reply_to_id',
+}
+
+REQUIRED_COLUMNS = [
+    'message_id', 'timestamp', 'sender', 'sender_id',
+    'text', 'is_reply', 'reply_to_id', 'chat_id'
+]
+
 
 def load_json(file_path):
     path = Path(file_path)
@@ -38,16 +59,12 @@ def process_data(json_data) -> pd.DataFrame:
 
     df = pd.json_normalize(messages_list)
     df['chat_id'] = chat_id
-    possible_duplicates = ['message_id', 'timestamp', 'sender', 'sender_id', 'reply_to_id']
-    df = df.drop(columns=[col for col in possible_duplicates if col in df.columns], errors='ignore')
+    df = df.drop(
+        columns=[col for col in POSSIBLE_DUPLICATES if col in df.columns],
+        errors='ignore',
+    )
 
-    df = df.rename(columns={
-        'id': 'message_id',
-        'date': 'timestamp',
-        'from': 'sender',
-        'from_id': 'sender_id',
-        'reply_to_message_id': 'reply_to_id'
-    })
+    df = df.rename(columns=RENAME_COLUMNS)
 
     df = df.loc[:, ~df.columns.duplicated()]
 
@@ -59,14 +76,10 @@ def process_data(json_data) -> pd.DataFrame:
     if 'type' in df.columns:
         df = df[df['type'] != 'service'].copy()
 
-    required_columns = [
-        'message_id', 'timestamp', 'sender', 'sender_id',
-        'text', 'is_reply', 'reply_to_id', 'chat_id'
-    ]
-    for col in required_columns:
+    for col in REQUIRED_COLUMNS:
         if col not in df.columns:
             df[col] = None
-    df = df[required_columns].copy()
+    df = df[REQUIRED_COLUMNS].copy()
 
     def clean_text(x):
         if isinstance(x, list):
@@ -91,21 +104,16 @@ def save_data(df):
     if df is None or df.empty:
         print('Нет данных для сохранения.')
         return
-    
-    data_dir = ROOT_DIR / 'data'
-    data_dir.mkdir(parents=True, exist_ok=True)
-    file_path = data_dir / 'processed_raw.csv'
 
-    df.to_csv(file_path, index=False, encoding='utf-8-sig')
-    print(f'Данные сохранены в {file_path}')
+    OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
+
+    df.to_csv(OUTPUT_FILE, index=False, encoding='utf-8-sig')
+    print(f'Данные сохранены в {OUTPUT_FILE}')
 
 
 if __name__ == '__main__':
-    input_file = 'result.json'
-
-    raw_path = ROOT_DIR / 'data' / 'raw'
-    raw_path.mkdir(parents=True, exist_ok=True)
-    raw_data = load_json(raw_path / input_file)
+    RAW_DIR.mkdir(parents=True, exist_ok=True)
+    raw_data = load_json(INPUT_FILE)
     if raw_data:
         df_result = process_data(raw_data)
         if df_result is not None:
