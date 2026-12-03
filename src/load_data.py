@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+
 import json
 import pandas as pd
 import numpy as np
@@ -92,7 +94,7 @@ def save_data(df):
     
     data_dir = ROOT_DIR / 'data'
     data_dir.mkdir(parents=True, exist_ok=True)
-    file_path = data_dir / 'processed.csv'
+    file_path = data_dir / 'processed_raw.csv'
 
     df.to_csv(file_path, index=False, encoding='utf-8-sig')
     print(f'Данные сохранены в {file_path}')
